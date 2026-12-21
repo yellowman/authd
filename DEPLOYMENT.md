@@ -43,6 +43,7 @@ PostgreSQL authd_owner
     owns authd database objects
     runs `authd migrate`
     runs runtime-grants.sql
+    runs interactive account recovery with `authd reset-password USERNAME`
     is NOT stored in the daemon environment
 
 PostgreSQL authd_runtime
@@ -197,7 +198,7 @@ or certificate-verified TLS and review the site's logging policy. SCRAM controls
 stored verifiers, not whether submitted SQL contains a password. See
 [psql file input][1] and the [ALTER ROLE security notes][3].
 
-The `authd_owner` credential is for migrations/grants only and MUST NOT be copied
+The `authd_owner` credential is for migrations, grants, and operator recovery. It MUST NOT be copied
 into `/etc/authd/authd.env` or `/etc/authd/pgpass`. The daemon gets only
 `authd_runtime`. An existing installation does not need new passwords just because
 this documentation changed.

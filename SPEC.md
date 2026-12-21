@@ -386,6 +386,12 @@ Changing a password MUST revoke all refresh-token families for that user.
 
 An administrator password reset defaults to revoking provider sessions as well.
 
+Interactive operator recovery via `authd reset-password USERNAME` requires the
+PostgreSQL login owning both identity and password tables. The command MUST
+recheck the enabled account and owner at commit, require a password change,
+preserve MFA, revoke provider sessions and authorization codes, and record a
+distinct operator audit event in the same transaction.
+
 Disabling a user MUST revoke all provider sessions and refresh-token families automatically.
 
 ## 8.4 Credential capabilities and legacy AAA methods

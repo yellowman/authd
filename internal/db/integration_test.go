@@ -635,3 +635,70 @@ func TestPostgresMigrateRejectsAheadHistory(t *testing.T) {
 		t.Fatalf("migrator accepted newer history: %v", err)
 	}
 }
+
+func TestPostgresOwnerPasswordReset(t *testing.T) {
+	s, ctx := postgres(t)
+	admin, actor := bootstrap(t, ctx, s)
+	target, err := db.LookupResetTarget(ctx, s.DB, "ADMIN")
+	require(t, err)
+	if target.ID != admin.User.ID {
+		t.Fatal("wrong reset target")
+	}
+	if _, err = db.LookupResetTarget(ctx, s.DB, "missing"); !errors.Is(err, identity.ErrCredentials) {
+		t.Fatal("absent account accepted")
+	}
+	// A concurrent edit must invalidate the operator's original selection.
+	_, err = s.DB.ExecContext(ctx, "UPDATE users SET updated_at=updated_at+interval '1 second' WHERE id=$1", target.ID)
+	require(t, err)
+	if err = db.ResetPasswordAsOwner(ctx, s.DB, target, "stale"); !errors.Is(err, identity.ErrConflict) {
+		t.Fatal("stale target accepted", err)
+	}
+	_, err = s.Session(ctx, actor.TokenHash, time.Hour)
+	require(t, err)
+	target, err = db.LookupResetTarget(ctx, s.DB, "admin")
+	require(t, err)
+	require(t, db.ResetPasswordAsOwner(ctx, s.DB, target, "new-test-hash"))
+	rec, err := s.LoginRecord(ctx, "admin")
+	require(t, err)
+	if !rec.User.ForcePasswordChange || rec.PasswordHash != "new-test-hash" {
+		t.Fatal("temporary credential was not installed")
+	}
+	if _, err = s.Session(ctx, actor.TokenHash, time.Hour); !errors.Is(err, identity.ErrSession) {
+		t.Fatal("old session survived reset")
+	}
+	if err = s.CreateSession(ctx, admin, sessionFixture(t, admin, "pwd"), nil, "", auditFixture); !errors.Is(err, identity.ErrCredentials) {
+		t.Fatal("pre-reset credential snapshot accepted")
+	}
+	var count int
+	require(t, s.DB.QueryRowContext(ctx, "SELECT count(*) FROM audit_events WHERE event_type='user.operator_password_reset' AND target_id=$1 AND actor_user_id IS NULL", target.ID).Scan(&count))
+	if count != 1 {
+		t.Fatal("expected one operator audit event")
+	}
+}
+
+func TestPostgresResetRequiresOwnerAtCommit(t *testing.T) {
+	s, ctx := postgres(t)
+	_, actor := bootstrap(t, ctx, s)
+	target, err := db.LookupResetTarget(ctx, s.DB, "admin")
+	require(t, err)
+	s.DB.SetMaxOpenConns(1)
+	// CI runs an isolated PostgreSQL cluster as its bootstrap role. A less
+	// privileged local test runner may lack permission to assume this role.
+	var canSwitch bool
+	require(t, s.DB.QueryRowContext(ctx, "SELECT pg_has_role(current_user,'pg_read_all_data','MEMBER')").Scan(&canSwitch))
+	if !canSwitch {
+		t.Skip("test login cannot assume pg_read_all_data")
+	}
+	_, err = s.DB.ExecContext(ctx, "SET ROLE pg_read_all_data")
+	require(t, err)
+	if _, err = db.LookupResetTarget(ctx, s.DB, "admin"); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatal("unprivileged recovery lookup", err)
+	}
+	if err = db.ResetPasswordAsOwner(ctx, s.DB, target, "forbidden"); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatal("missing owner check at commit", err)
+	}
+	_, err = s.DB.ExecContext(ctx, "RESET ROLE")
+	require(t, err)
+	_, err = s.Session(ctx, actor.TokenHash, time.Hour)
+	require(t, err)
+}

@@ -148,6 +148,25 @@ local app sessions when immediate removal is required. Delete only after reviewi
 identity links and audit/data-retention requirements; deleting authd does not erase
 that person's the app, Temary, or other application data.
 
+### Recover an account from the server console
+
+For a forgotten administrator password, use an interactive terminal and the
+PostgreSQL owner connection described in [Deployment](DEPLOYMENT.md#5-apply-the-authd-schema-as-authd_owner).
+Verify the account holder and target database first. For the default local installation, run
+
+```sh
+PGPASSFILE="$HOME/.pgpass-authd-owner" \
+DATABASE_URL='postgres://authd_owner@127.0.0.1:5432/authd?sslmode=disable' \
+  authd reset-password admin
+```
+
+Replace `admin` with the enabled account's username. Enter the temporary password
+twice at the hidden prompts. The command checks ownership of the user and password
+tables, records `user.operator_password_reset`, and revokes provider sessions,
+outstanding authorization codes and refresh grants. The user signs in with their
+existing MFA and changes the temporary password on Account. Applications may
+retain their own sessions. Keep the owner connection details separate from the daemon.
+
 ### Change an email
 
 Changing to a different normalized address clears verification. There is no

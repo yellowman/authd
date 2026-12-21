@@ -33,19 +33,20 @@ func main() {
 }
 
 func run() error {
+	resetCommand := len(os.Args) == 3 && os.Args[1] == "reset-password"
 	registrationTokenCommand := len(os.Args) == 3 && os.Args[1] == "registration-token"
 	managementTokenCommand := len(os.Args) == 4 && os.Args[1] == "registration-management-token"
-	if !registrationTokenCommand && !managementTokenCommand && (len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "bootstrap" && os.Args[1] != "migrate")) {
-		return errors.New("usage: authd [bootstrap|migrate|registration-token SCOPE_PREFIX|registration-management-token CLIENT_ID SCOPE_PREFIX]")
+	if !resetCommand && !registrationTokenCommand && !managementTokenCommand && (len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "bootstrap" && os.Args[1] != "migrate")) {
+		return errors.New("usage: authd [bootstrap|migrate|reset-password USERNAME|registration-token SCOPE_PREFIX|registration-management-token CLIENT_ID SCOPE_PREFIX]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	// Migration is a deployment/DDL operation and intentionally has a much
+	// Migration and operator recovery intentionally have a much
 	// smaller configuration surface than the daemon. The migration owner does
 	// not need the issuer or master key, and its DATABASE_URL should never be
 	// stored in the daemon environment file.
-	if len(os.Args) == 2 && os.Args[1] == "migrate" {
+	if resetCommand || (len(os.Args) == 2 && os.Args[1] == "migrate") {
 		dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 		if dsn == "" {
 			return errors.New("DATABASE_URL is required")
@@ -55,6 +56,9 @@ func run() error {
 			return err
 		}
 		defer pool.Close()
+		if resetCommand {
+			return resetPassword(ctx, pool, os.Args[2])
+		}
 		if err := db.Migrate(ctx, pool); err != nil {
 			return fmt.Errorf("database migration failed: %w", err)
 		}
