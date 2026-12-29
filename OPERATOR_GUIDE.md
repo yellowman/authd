@@ -212,7 +212,7 @@ troubleshooting step: existing encrypted secrets need that original key.
 
 ### Why a save can stop working after a while
 
-Admin writes require authentication within the past 10 minutes even when the
+Admin writes require authentication within the past 30 minutes even when the
 session remains valid for reading. Use **Sign in again**, then reopen the form.
 If the page reports a stale record/conflict, reload it and reconcile the other
 edit rather than repeatedly submitting an old form.
@@ -253,7 +253,7 @@ revocation. Apps must still handle their own session lifecycle.
 |---|---|
 | nginx 502 / socket connection failure | [Unix-socket guide](docs/UNIX_SOCKET.md): daemon running, actual host/chroot path, traversal permissions and separate proxy-group membership. This is before OIDC. |
 | Form rejected before save/sign-in | Reload the form from the public issuer. Inspect Origin/cookies and response `Referrer-Policy`. This release needs `origin`, not `no-referrer`, on form pages. Do not allow `Origin: null` or disable CSRF. |
-| Admin reads work but saves are denied | Reauthenticate within 10 minutes; verify `system.admin`; reopen the form. |
+| Admin reads work but saves are denied | Reauthenticate within 30 minutes; verify `system.admin`; reopen the form. |
 | `invalid_client` | Enabled registration, exact client ID, matching current secret and correct client authentication method. |
 | Redirect rejected | Exact callback registration, including scheme, host, port, path and trailing slash. |
 | `invalid_scope` | Client asked for an unknown or disallowed scope. Enabling a checkbox here is only half the configuration. |
@@ -288,7 +288,7 @@ the server converts them to PNG and strips metadata. Leave the upload empty to
 keep the current logo, or select **Remove current logo**. Use `authd` as the name
 and remove the logo to restore defaults.
 
-Saving requires administrator access and a sign-in within the last ten minutes.
+Saving requires administrator access and a sign-in within the last 30 minutes.
 Changes are audited and take effect on the next login-page request, without a
 restart. Concurrent edits are rejected rather than silently overwritten.
 The name and logo are public, stored in PostgreSQL, and included in database

@@ -298,7 +298,7 @@ func requireSession(ctx context.Context, tx *sql.Tx, hash []byte, admin, fresh, 
 	if (!allowForced && s.User.ForcePasswordChange) || (admin && !s.Has("system.admin")) {
 		return s, identity.ErrForbidden
 	}
-	if fresh && time.Since(s.AuthTime) > 10*time.Minute {
+	if fresh && !s.HasRecentAuthentication() {
 		return s, identity.ErrForbidden
 	}
 	return s, nil
@@ -369,7 +369,7 @@ func (s *IdentityStore) RevokeSession(ctx context.Context, hash []byte, target s
 		if e = tx.QueryRowContext(ctx, `SELECT user_id::text FROM sessions WHERE id=$1::uuid`, target).Scan(&owner); e != nil {
 			return e
 		}
-		if owner != sess.User.ID && (!sess.Has("system.admin") || sess.User.ForcePasswordChange || time.Since(sess.AuthTime) > 10*time.Minute) {
+		if owner != sess.User.ID && (!sess.Has("system.admin") || sess.User.ForcePasswordChange || !sess.HasRecentAuthentication()) {
 			return identity.ErrForbidden
 		}
 		if e = revokeSessionGrants(ctx, tx, `SELECT id FROM sessions WHERE id=$1::uuid`, target); e != nil {

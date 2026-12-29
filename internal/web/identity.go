@@ -399,7 +399,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if d.View == "guide" {
 		s.startDocument(&d)
 	}
-	if time.Since(sess.AuthTime) > 10*time.Minute {
+	if !sess.HasRecentAuthentication() {
 		d.Notice = "You can read administration. Sign in again before making changes; privileged writes require fresh authentication."
 	}
 	s.render(w, 200, "admin.html", d)

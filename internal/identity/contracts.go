@@ -59,6 +59,13 @@ type Session struct {
 	CreatedAt, AuthTime, LastSeenAt, IdleExpiresAt, AbsoluteExpiresAt time.Time
 }
 
+// SensitiveAuthMaxAge is the maximum age of a sign-in for privileged changes.
+const SensitiveAuthMaxAge = 30 * time.Minute
+
+func (s Session) HasRecentAuthentication() bool {
+	return time.Since(s.AuthTime) <= SensitiveAuthMaxAge
+}
+
 func (s Session) Has(permission string) bool {
 	for _, p := range s.Permissions {
 		if p == permission {

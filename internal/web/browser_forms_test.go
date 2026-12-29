@@ -58,6 +58,7 @@ func browserWebFixture(t *testing.T, scenario string) {
 	s.auth.Store = bs
 	activation := &invitationStore{testStore: m}
 	if scenario == "activation" {
+		m.session.AuthTime = time.Now().Add(-29 * time.Minute)
 		s.auth.Store = activation
 		s.cfg.InvitationFrom = "accounts@example.test"
 	}

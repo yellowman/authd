@@ -562,13 +562,27 @@ func TestHealthDoesNotLeakBackendFailure(t *testing.T) {
 	}
 }
 
-func TestStaleAdministratorCannotMutate(t *testing.T) {
-	s, h, m := fixture(t, true)
-	m.session.AuthTime = time.Now().Add(-11 * time.Minute)
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, request(s, m, "POST", "/admin/permissions/create", url.Values{"name": {"app.read"}, "csrf_token": {s.auth.CSRF(m.raw, "session")}}, true))
-	if w.Code != 403 || m.mutationCalls != 0 {
-		t.Fatal("stale admin mutation reached storage")
+func TestAdministratorWriteRequiresRecentSignIn(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		age            time.Duration
+		status, writes int
+	}{
+		{"within window", 29 * time.Minute, 303, 1},
+		{"outside window", 31 * time.Minute, 403, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, h, m := fixture(t, true)
+			m.session.AuthTime = time.Now().Add(-tc.age)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, request(s, m, "POST", "/admin/permissions/create", url.Values{"name": {"app.read"}, "csrf_token": {s.auth.CSRF(m.raw, "session")}}, true))
+			if w.Code != tc.status || m.mutationCalls != tc.writes {
+				t.Fatalf("status %d, storage writes %d, want %d and %d", w.Code, m.mutationCalls, tc.status, tc.writes)
+			}
+			if tc.status == 403 && !strings.Contains(w.Body.String(), "last 30 minutes") {
+				t.Fatal("permission error does not describe the current freshness window")
+			}
+		})
 	}
 }
 func TestIdentityScopeCannotBecomePermission(t *testing.T) {
@@ -609,6 +623,13 @@ func TestRecoveryCodeRegenerationRequiresFreshMFASession(t *testing.T) {
 		t.Fatalf("password-only session regenerated recovery codes: %d calls=%d", w.Code, m.mutationCalls)
 	}
 	m.session.AuthMethods = []string{"pwd", "otp"}
+	m.session.AuthTime = time.Now().Add(-31 * time.Minute)
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, request(s, m, "POST", "/account/mfa/recovery", url.Values{"csrf_token": {csrf}}, true))
+	if w.Code != 403 || m.mutationCalls != 0 {
+		t.Fatalf("stale session regenerated recovery codes: %d calls=%d", w.Code, m.mutationCalls)
+	}
+	m.session.AuthTime = time.Now().Add(-29 * time.Minute)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, request(s, m, "POST", "/account/mfa/recovery", url.Values{"csrf_token": {csrf}}, true))
 	if w.Code != 200 || m.mutationCalls != 1 || !strings.Contains(w.Body.String(), "Previous unused recovery codes no longer work") {

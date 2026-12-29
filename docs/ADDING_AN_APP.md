@@ -154,7 +154,7 @@ other identity providers directly. authd need not own every customer identity.
 | Symptom | What to check |
 |---|---|
 | Form refused before saving | Reload through authd's public address; check Origin, proxy headers and CSRF. Do not disable these checks. |
-| Admin page opens but save is denied | Privileged writes require a sign-in within the last 10 minutes. Sign in again and reopen the form. |
+| Admin page opens but save is denied | Privileged writes require a sign-in within the last 30 minutes. Sign in again and reopen the form. |
 | Invalid client / callback | Compare client ID, secret and exact registered callback on both sides. |
 | Invalid scope / access denied | Check client allow-lists, requested scopes, effective role permissions and consent. Dynamic clients may receive a narrower grant. |
 | Sign-in returns but access is wrong | Check granted scopes and the app's resource/admission checks; for a legacy role-claim client, check role mappings. Test with a new app session. |

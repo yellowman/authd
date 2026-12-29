@@ -392,7 +392,7 @@ func (s *Service) checkPassword(ctx context.Context, raw, password string) (Sess
 	if err != nil {
 		return sess, LoginRecord{}, err
 	}
-	if sess.User.ForcePasswordChange || time.Since(sess.AuthTime) > 10*time.Minute {
+	if sess.User.ForcePasswordChange || !sess.HasRecentAuthentication() {
 		return sess, LoginRecord{}, ErrForbidden
 	}
 	if !s.limiter.Allow("credential:"+sess.User.ID, 8, 15*time.Second) {
@@ -474,7 +474,7 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, raw string, a Aud
 	if err != nil {
 		return nil, err
 	}
-	if sess.User.ForcePasswordChange || time.Since(sess.AuthTime) > 10*time.Minute || (!contains(sess.AuthMethods, "otp") && !contains(sess.AuthMethods, "recovery")) {
+	if sess.User.ForcePasswordChange || !sess.HasRecentAuthentication() || (!contains(sess.AuthMethods, "otp") && !contains(sess.AuthMethods, "recovery")) {
 		return nil, ErrForbidden
 	}
 	codes := make([]string, 8)

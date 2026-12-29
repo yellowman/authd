@@ -38,7 +38,7 @@ func TestPostgresBrandingAuthorizationAndVersion(t *testing.T) {
 	if len(b.Logo) != 0 {
 		t.Fatal("logo not removed")
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=$1 WHERE id=$2`, time.Now().Add(-11*time.Minute), admin.ID)
+	_, err = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=$1 WHERE id=$2`, time.Now().Add(-31*time.Minute), admin.ID)
 	require(t, err)
 	if err = s.SaveBranding(ctx, admin.TokenHash, b, false, false, auditFixture); !errors.Is(err, identity.ErrForbidden) {
 		t.Fatal("stale admin accepted", err)

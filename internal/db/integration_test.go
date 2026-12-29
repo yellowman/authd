@@ -458,7 +458,10 @@ func TestPostgresIdentityLifecycle(t *testing.T) {
 		t.Fatal("MFA factor not removed")
 	}
 	// Old-session authorization and disabled-user rejection are backend invariants.
-	_, e = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=now()-interval '11 minutes' WHERE token_hash=$1`, actor.TokenHash)
+	_, e = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=now()-interval '29 minutes' WHERE token_hash=$1`, actor.TokenHash)
+	require(t, e)
+	require(t, s.CreatePermission(ctx, actor.TokenHash, "recent.write", "", auditFixture))
+	_, e = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=now()-interval '31 minutes' WHERE token_hash=$1`, actor.TokenHash)
 	require(t, e)
 	if e = s.CreatePermission(ctx, actor.TokenHash, "stale.write", "", auditFixture); !errors.Is(e, identity.ErrForbidden) {
 		t.Fatal("stale administrator write accepted", e)
@@ -620,7 +623,7 @@ func TestPostgresSelfProfileEditRequiresFreshSession(t *testing.T) {
 	if updated.User.DisplayName != "Primary Administrator" || updated.User.Email != "new-admin@example.test" || updated.User.EmailVerified {
 		t.Fatalf("unexpected self profile state: %+v", updated.User)
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=now()-interval '11 minutes' WHERE id=$1::uuid`, actor.ID)
+	_, err = s.DB.ExecContext(ctx, `UPDATE sessions SET auth_time=now()-interval '31 minutes' WHERE id=$1::uuid`, actor.ID)
 	require(t, err)
 	if err = s.EditOwnProfile(ctx, actor.TokenHash, identity.Profile{Username: actor.User.Username, DisplayName: "Stale", Email: "stale@example.test"}, auditFixture); !errors.Is(err, identity.ErrForbidden) {
 		t.Fatalf("stale session edited profile: %v", err)

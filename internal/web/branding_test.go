@@ -118,7 +118,7 @@ func TestBrandingUploadSecurity(t *testing.T) {
 				r.Header.Set("Origin", "https://other.example")
 			}
 			if mode == "stale" {
-				m.session.AuthTime = time.Now().Add(-11 * time.Minute)
+				m.session.AuthTime = time.Now().Add(-31 * time.Minute)
 			}
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)

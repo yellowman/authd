@@ -79,9 +79,10 @@ func New(cfg config.Config, auth *identity.Service, health func(context.Context)
 		return nil, errors.New("identity service and health check are required")
 	}
 	tmpl, err := template.New("").Funcs(template.FuncMap{
-		"scopeHelp":       oidc.ScopeDescription,
-		"adminNavigation": adminNavigation,
-		"join":            strings.Join, "selected": func(ids []string, id string) bool {
+		"scopeHelp":            oidc.ScopeDescription,
+		"adminNavigation":      adminNavigation,
+		"sensitiveAuthMinutes": func() int { return int(identity.SensitiveAuthMaxAge / time.Minute) },
+		"join":                 strings.Join, "selected": func(ids []string, id string) bool {
 			for _, x := range ids {
 				if x == id {
 					return true
@@ -217,7 +218,7 @@ func (s *Server) failure(w http.ResponseWriter, r *http.Request, err error) {
 		message = "This form expired or no longer matches your browser session. Reload the page before submitting again; another sign-in or sign-out may have changed the session."
 	case errors.Is(err, identity.ErrForbidden):
 		status = 403
-		message = "Permission denied. Sensitive administration and MFA changes also require a sign-in within the last 10 minutes."
+		message = fmt.Sprintf("Permission denied. Sensitive administration and MFA changes also require a sign-in within the last %d minutes.", identity.SensitiveAuthMaxAge/time.Minute)
 	case errors.Is(err, identity.ErrInvitation):
 		status = 400
 		message = "This password setup link is invalid, has expired, or has already been used. Ask your administrator for a new link."
@@ -367,7 +368,7 @@ func (s *Server) user(w http.ResponseWriter, r *http.Request, admin, allowForced
 		}
 		return session, raw, false
 	}
-	if admin && (!session.Has("system.admin") || (r.Method == http.MethodPost && time.Since(session.AuthTime) > 10*time.Minute)) {
+	if admin && (!session.Has("system.admin") || (r.Method == http.MethodPost && !session.HasRecentAuthentication())) {
 		s.failure(w, r, identity.ErrForbidden)
 		return session, raw, false
 	}

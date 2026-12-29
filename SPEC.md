@@ -451,7 +451,7 @@ counter that has already been accepted. Counter/recovery-code consumption and
 session insertion MUST share a transaction, so failure cannot leave a consumed
 factor without the corresponding committed session. Enrollment is unconfirmed,
 encrypted, session-bound state expiring after ten minutes. Enrollment/removal
-requires the current password and a sign-in within the preceding ten minutes.
+requires the current password and a sign-in within the preceding 30 minutes.
 Removal also requires a session authenticated with OTP or a recovery code.
 Credential changes revoke provider sessions and refresh-token families.
 
@@ -1385,7 +1385,7 @@ system.admin
 
 Every admin request verifies the permission server-side. Administrative writes
 also recheck the live session and `system.admin` inside the mutation transaction.
-They require authentication within the preceding ten minutes. Read-only admin
+They require authentication within the preceding 30 minutes. Read-only admin
 views remain available to older live sessions. Enabling/disabling users, changing
 direct role assignments, or editing roles MUST preserve at least one enabled,
 non-deleted **direct** holder of `system.admin`; concurrent mutations MUST

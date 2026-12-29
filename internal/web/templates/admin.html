@@ -141,7 +141,7 @@
       <section class="data-section"><div class="section-heading"><h2>Recent audit events</h2><span class="muted small">Latest 200</span></div><div class="table-wrap" role="region" aria-label="Scrollable data table" tabindex="0"><table><thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Target</th><th>Source</th></tr></thead><tbody>{{range .Admin.Events}}<tr><td>{{when .At}}</td><td><code>{{.Event}}</code></td><td>{{.Actor}}</td><td><code>{{.Target}}</code></td><td>{{.IP}}</td></tr>{{else}}<tr><td colspan="5">No events.</td></tr>{{end}}</tbody></table></div></section>
       {{end}}
 
-      <p class="muted small">Admin changes require a sign-in within the last 10 minutes. <a href="/login?return_to=/admin/">Sign in again</a> before a sensitive change. If a save reports a conflict, reload the record; another edit may have changed it. <a href="/admin/?view=guide#doc-when-something-fails">Troubleshooting</a>.</p>
+      <p class="muted small">Admin changes require a sign-in within the last {{sensitiveAuthMinutes}} minutes. <a href="/login?return_to=/admin/">Sign in again</a> before a sensitive change. If a save reports a conflict, reload the record; another edit may have changed it. <a href="/admin/?view=guide#doc-when-something-fails">Troubleshooting</a>.</p>
     </main>
   </div>
 </div>
