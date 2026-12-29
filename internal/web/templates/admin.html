@@ -1,8 +1,16 @@
 {{define "admin.html"}}<!doctype html>
 <html lang="en">
-<head>{{template "head" .}}</head>
+<head>{{template "head" .}}<script src="/static/admin-reauth.js" defer></script></head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
+{{if not .Session.AuthTime.IsZero}}
+  {{$remaining := adminAuthRemainingMS .Session}}
+  <div class="admin-reauth" aria-live="polite">
+    <a id="admin-reauth" href="/login?return_to=/admin/" data-remaining-ms="{{$remaining}}" {{if gt $remaining 0}}hidden{{end}}>
+      Admin changes need a new sign-in. <strong>Sign in again</strong>
+    </a>
+  </div>
+{{end}}
 <div class="app-shell">
   {{template "admin-rail" .}}
 

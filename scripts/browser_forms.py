@@ -219,6 +219,25 @@ def run(manifest: dict[str, str]) -> None:
                 page.locator("[name=password_confirmation]").fill("new account password")
                 submit("/activate", "form[action='/activate'] button", 200)
                 assert "email address is verified" in page.locator("body").inner_text()
+            elif manifest["scenario"] == "reauth":
+                context.add_cookies([{"name": "__Host-authd_session", "value": manifest["session"],
+                                      "url": origin, "secure": True, "httpOnly": True}])
+                page.clock.install()
+                page.goto(origin + "/admin/?view=guide")
+                tab = page.locator("#admin-reauth")
+                assert not tab.is_visible(), "the warning appeared before the deadline"
+                for width in (1440, 390):
+                    page.set_viewport_size({"width": width, "height": 800})
+                    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+                    assert page.evaluate("window.scrollY > 0")
+                    if width == 1440:
+                        page.clock.fast_forward(65_000)
+                    tab.wait_for(state="visible")
+                    bounds = tab.bounding_box()
+                    assert bounds and bounds["y"] == 0 and 0 <= width - bounds["x"] - bounds["width"] <= 30
+                tab.click()
+                assert urlsplit(page.url).path == "/login"
+                assert page.locator("[name=return_to]").input_value() == "/admin/"
             elif manifest["scenario"] == "oidc":
                 use_admin_session()
                 page.goto(manifest["authorize"])

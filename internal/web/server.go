@@ -82,7 +82,10 @@ func New(cfg config.Config, auth *identity.Service, health func(context.Context)
 		"scopeHelp":            oidc.ScopeDescription,
 		"adminNavigation":      adminNavigation,
 		"sensitiveAuthMinutes": func() int { return int(identity.SensitiveAuthMaxAge / time.Minute) },
-		"join":                 strings.Join, "selected": func(ids []string, id string) bool {
+		"adminAuthRemainingMS": func(sess identity.Session) int64 {
+			return time.Until(sess.AuthTime.Add(identity.SensitiveAuthMaxAge)).Milliseconds()
+		},
+		"join": strings.Join, "selected": func(ids []string, id string) bool {
 			for _, x := range ids {
 				if x == id {
 					return true

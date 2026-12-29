@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -227,6 +228,7 @@ func TestClientHelpDoesNotSpecialCaseAnApplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	remaining := regexp.MustCompile(`data-remaining-ms="-?[0-9]+"`)
 	render := func(id string) string {
 		store.client.ClientID = id
 		w := httptest.NewRecorder()
@@ -234,7 +236,8 @@ func TestClientHelpDoesNotSpecialCaseAnApplication(t *testing.T) {
 		if w.Code != 200 {
 			t.Fatalf("client page: %d", w.Code)
 		}
-		return strings.ReplaceAll(w.Body.String(), id, "CLIENT-ID")
+		body := remaining.ReplaceAllString(w.Body.String(), `data-remaining-ms="REMAINING"`)
+		return strings.ReplaceAll(body, id, "CLIENT-ID")
 	}
 	if render("bdcmaps") != render("ordinary-app") {
 		t.Fatal("application ID changes help, links, or UI beyond the saved identifier")

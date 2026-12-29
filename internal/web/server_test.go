@@ -562,6 +562,30 @@ func TestHealthDoesNotLeakBackendFailure(t *testing.T) {
 	}
 }
 
+func TestAdminReauthWarningRendersForStaleSession(t *testing.T) {
+	s, h, m := fixture(t, true)
+	for _, path := range []string{"/admin/?view=users", "/admin/branding?saved=1", "/admin/docs"} {
+		t.Run(path, func(t *testing.T) {
+			m.session.AuthTime = time.Now().Add(-31 * time.Minute)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, request(s, m, "GET", path, nil, true))
+			body := w.Body.String()
+			if w.Code != 200 || !strings.Contains(body, `id="admin-reauth"`) ||
+				!strings.Contains(body, `data-remaining-ms="-`) || !strings.Contains(body, "Admin changes need a new sign-in") {
+				t.Fatalf("expected the server-rendered warning on %s", path)
+			}
+			_, tab, _ := strings.Cut(body, `id="admin-reauth"`)
+			attributes, _, _ := strings.Cut(tab, ">")
+			if strings.Contains(attributes, "hidden") {
+				t.Fatal("stale session warning should be visible before JavaScript")
+			}
+			if strings.Contains(path, "saved=1") && !strings.Contains(body, "Login appearance saved.") {
+				t.Fatal("the warning replaced the save confirmation")
+			}
+		})
+	}
+}
+
 func TestAdministratorWriteRequiresRecentSignIn(t *testing.T) {
 	for _, tc := range []struct {
 		name           string

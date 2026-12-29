@@ -51,6 +51,7 @@ func (m *browserIdentityStore) Bootstrap(_ context.Context, _ []byte, _ identity
 
 func TestBrowserNativeWebForms(t *testing.T) { browserWebFixture(t, "web") }
 func TestBrowserPasswordSetup(t *testing.T)  { browserWebFixture(t, "activation") }
+func TestBrowserAdminReauthTab(t *testing.T) { browserWebFixture(t, "reauth") }
 func TestBrowserOperatorLayout(t *testing.T) { browserWebFixture(t, "layout") }
 func browserWebFixture(t *testing.T, scenario string) {
 	s, _, m := fixture(t, true)
@@ -61,6 +62,9 @@ func browserWebFixture(t *testing.T, scenario string) {
 		m.session.AuthTime = time.Now().Add(-29 * time.Minute)
 		s.auth.Store = activation
 		s.cfg.InvitationFrom = "accounts@example.test"
+	}
+	if scenario == "reauth" {
+		m.session.AuthTime = time.Now().Add(-29 * time.Minute)
 	}
 	var handler http.Handler
 	var mu sync.Mutex // shared fixture state, not a production serialization rule
