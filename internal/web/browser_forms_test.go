@@ -50,11 +50,17 @@ func (m *browserIdentityStore) Bootstrap(_ context.Context, _ []byte, _ identity
 }
 
 func TestBrowserNativeWebForms(t *testing.T) { browserWebFixture(t, "web") }
+func TestBrowserPasswordSetup(t *testing.T)  { browserWebFixture(t, "activation") }
 func TestBrowserOperatorLayout(t *testing.T) { browserWebFixture(t, "layout") }
 func browserWebFixture(t *testing.T, scenario string) {
 	s, _, m := fixture(t, true)
 	bs := &browserIdentityStore{testStore: m, setupOpen: true, brand: identity.Branding{Name: "Example Network", UpdatedAt: time.Now()}}
 	s.auth.Store = bs
+	activation := &invitationStore{testStore: m}
+	if scenario == "activation" {
+		s.auth.Store = activation
+		s.cfg.InvitationFrom = "accounts@example.test"
+	}
 	var handler http.Handler
 	var mu sync.Mutex // shared fixture state, not a production serialization rule
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { mu.Lock(); defer mu.Unlock(); handler.ServeHTTP(w, r) }))
@@ -62,9 +68,21 @@ func browserWebFixture(t *testing.T, scenario string) {
 	s.cfg.Issuer = ts.URL
 	helpProvider(t, s)
 	var err error
+	var invite identity.Invitation
+	if scenario == "activation" {
+		s.sendInvitation = func(_ context.Context, v identity.Invitation) error { invite = v; return nil }
+	}
 	handler, err = s.Handler()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if scenario == "activation" {
+		mux := http.NewServeMux()
+		mux.Handle("/", handler)
+		mux.HandleFunc("/fixture-invitation", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(invite.Token))
+		})
+		handler = mux
 	}
 	manifest := map[string]string{"scenario": scenario, "origin": ts.URL, "session": m.raw, "username": "alice", "password": "correct password", "output": os.Getenv("AUTHD_BROWSER_OUTPUT_DIR")}
 	data, err := json.Marshal(manifest)
@@ -82,8 +100,12 @@ func browserWebFixture(t *testing.T, scenario string) {
 		t.Fatal("browser "+scenario+" witness:", err)
 	}
 	mu.Lock()
+	completed := activation.completed
 	bootstraps, logins, mutations := bs.bootstraps, m.sessionCreates, m.mutationCalls
 	mu.Unlock()
+	if scenario == "activation" && !completed {
+		t.Fatal("real password setup handler did not reach storage")
+	}
 	if scenario == "web" && (bootstraps != 1 || logins < 1 || mutations < 1) {
 		t.Fatalf("real form handlers not reached: bootstrap=%d login=%d mutation=%d", bootstraps, logins, mutations)
 	}

@@ -52,10 +52,14 @@ The exact role name is what the app receives; the description is for operators.
 Open [Users](/admin/?view=users), create or select a person, and assign the intended
 role directly. Alternatively, create a group in [Groups](/admin/?view=groups),
 put the role in that group, and add the person as a member. Several groups and
-direct roles combine; merely creating a role or group assigns nobody. Supply an email if the app requires
-one. Give an initial password through a trusted channel; authd sends no invitation
-email. With **Require password change** selected, the person must change it on
-Account before returning to the app.
+direct roles combine; merely creating a role or group assigns nobody. If password setup email is enabled, enter the user's email and leave the initial
+password blank. Authd emails a single-use link that expires after 24 hours. Setting
+a password also verifies the email address. Use **Send setup link** on a pending
+account to replace an expired link or retry delivery.
+
+If you set an initial password, share it through a trusted channel. With
+**Require password change** selected, the person must change it on Account
+before returning to the app.
 
 For a permission-scope integration, first create only the agreed operation names
 in [Permissions](/admin/?view=permissions), for example `inventory.items.read`.

@@ -328,6 +328,14 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.View = "users"
+		if d.SelectedUser.NeedsPassword {
+			switch r.URL.Query().Get("invitation") {
+			case "sent":
+				d.Notice = "Password setup email submitted for delivery."
+			case "failed":
+				d.Error = "The account is saved, but the email could not be sent. Use Send setup link to try again."
+			}
+		}
 	}
 	if id := r.URL.Query().Get("role"); id != "" {
 		for i := range data.Roles {
@@ -413,6 +421,19 @@ func editVersion(r *http.Request) (time.Time, error) {
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	_, raw, ok := s.user(w, r, true, false)
 	if !ok {
+		return
+	}
+	if r.PostForm.Get("password") == "" {
+		if s.cfg.InvitationFrom == "" {
+			s.failure(w, r, identity.Invalid("enter an initial password or configure password setup email"))
+			return
+		}
+		invite, err := s.auth.InviteUser(r.Context(), raw, profile(r), r.PostForm["roles"], auditInfo(w, r))
+		if err != nil {
+			s.failure(w, r, err)
+			return
+		}
+		s.deliverInvite(w, r, invite)
 		return
 	}
 	err := s.auth.CreateUser(r.Context(), raw, profile(r), r.PostForm.Get("password"), r.PostForm["roles"], r.PostForm.Get("force_password_change") == "on", auditInfo(w, r))

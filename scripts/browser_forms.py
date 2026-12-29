@@ -200,6 +200,25 @@ def run(manifest: dict[str, str]) -> None:
                 page.locator('[name="password"]').fill(manifest["password"])
                 page.locator('[name="csrf_token"]').evaluate("e => e.value = ''")
                 submit("/login", "button.button-primary", 403)
+            elif manifest["scenario"] == "activation":
+                context.add_cookies([{"name": "__Host-authd_session", "value": manifest["session"],
+                                      "url": origin, "secure": True, "httpOnly": True}])
+                page.goto(origin + "/admin/?view=users")
+                form = page.locator("form[action='/admin/users/create']")
+                form.locator("[name=username]").fill("invitee")
+                form.locator("[name=email]").fill("invitee@example.test")
+                submit("/admin/users/create", "form[action='/admin/users/create'] button", 303)
+                token = context.request.get(origin + "/fixture-invitation").text()
+                assert len(token) == 43
+                context.clear_cookies()
+                page.goto(origin + "/activate#" + token)
+                page.wait_for_function("!location.hash")
+                assert token not in page.url
+                assert not page.locator("#invitation-field").is_visible()
+                page.locator("[name=password]").fill("new account password")
+                page.locator("[name=password_confirmation]").fill("new account password")
+                submit("/activate", "form[action='/activate'] button", 200)
+                assert "email address is verified" in page.locator("body").inner_text()
             elif manifest["scenario"] == "oidc":
                 use_admin_session()
                 page.goto(manifest["authorize"])

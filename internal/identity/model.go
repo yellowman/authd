@@ -14,6 +14,7 @@ type User struct {
 	UpdatedAt           time.Time
 	LastLoginAt         *time.Time
 	MFAEnabled          bool
+	NeedsPassword       bool
 	RoleIDs             []string
 	Roles               []string
 	Groups              []string

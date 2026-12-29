@@ -1,0 +1,15 @@
+{{define "activate.html"}}<!doctype html>
+<html lang="en"><head>{{template "head" .}}<script src="/static/activate.js" defer></script></head>
+<body class="auth-page"><main class="auth-frame">
+{{template "brand" .}}
+<section class="auth-panel"><div class="section-rule"></div><h2>Set your password</h2>
+<p class="muted">Set a password to activate your account and verify your email address.</p>
+{{template "notice" .}}
+<form method="post" action="/activate" class="stack-lg">
+{{template "csrf" .}}
+<label id="invitation-field" {{if .Secret}}hidden{{end}}>Setup link<input id="invitation" name="invitation" type="{{if .Secret}}hidden{{else}}password{{end}}" autocomplete="off" maxlength="1024" {{if .Secret}}value="{{.Secret}}"{{else}}required{{end}}></label>
+<label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+<label>Confirm password<input name="password_confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="1024"></label>
+<p class="muted small">Use at least 12 characters.</p>
+<button class="button button-primary">Set password and verify email</button>
+</form></section></main></body></html>{{end}}

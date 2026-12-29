@@ -407,6 +407,11 @@ in `DATABASE_URL` works, but `PGPASSFILE` is preferred.
 The master key encrypts TOTP seeds and OIDC signing private keys. Service start
 MUST NOT generate or replace it.
 
+To enable password setup invitations, set
+`AUTHD_INVITATION_FROM=accounts@example.com` to a sender accepted by the local
+mailer. Authd submits mail through `/usr/sbin/sendmail`. An administrator can
+then add a user with an email address and leave the initial password blank.
+
 ### 8.1 Optional Unix-socket HTTP transport (v0.9.2+)
 
 The earlier `127.0.0.1:8080` configuration remains valid. For a local Linux proxy,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -27,6 +28,7 @@ type Config struct {
 	UnixSocketMode  os.FileMode
 	UnixSocketGroup string
 	TrustUnixProxy  bool
+	InvitationFrom  string
 
 	AccessTokenTTL       time.Duration
 	AuthorizationCodeTTL time.Duration
@@ -44,6 +46,13 @@ func Load() (Config, error) {
 		Issuer:      strings.TrimSuffix(strings.TrimSpace(os.Getenv("AUTHD_ISSUER")), "/"),
 		Listen:      strings.TrimSpace(os.Getenv("AUTHD_LISTEN")),
 		DatabaseURL: strings.TrimSpace(os.Getenv("DATABASE_URL")),
+	}
+	cfg.InvitationFrom = strings.TrimSpace(os.Getenv("AUTHD_INVITATION_FROM"))
+	if cfg.InvitationFrom != "" {
+		from, e := mail.ParseAddress(cfg.InvitationFrom)
+		if e != nil || from.Address != cfg.InvitationFrom || strings.ContainsAny(cfg.InvitationFrom, "\r\n") {
+			return Config{}, errors.New("AUTHD_INVITATION_FROM must be a plain email address")
+		}
 	}
 	var err error
 	cfg.Development, err = envBool("AUTHD_DEVELOPMENT", false)

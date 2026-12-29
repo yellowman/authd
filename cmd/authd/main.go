@@ -167,7 +167,7 @@ func run() error {
 			}
 			return
 		}
-		total := stats.AuthorizationRequests + stats.AuthorizationCodes + stats.Sessions + stats.PendingTOTP + stats.BootstrapTokens + stats.RefreshTokens + stats.RefreshFamilies + stats.AuditEvents
+		total := stats.AuthorizationRequests + stats.AuthorizationCodes + stats.Sessions + stats.PendingTOTP + stats.BootstrapTokens + stats.RefreshTokens + stats.RefreshFamilies + stats.AuditEvents + stats.UserInvitations
 		if total != 0 || stats.More {
 			slog.Info("expired state cleaned", "rows", total, "more", stats.More)
 		}

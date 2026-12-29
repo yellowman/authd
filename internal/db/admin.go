@@ -30,7 +30,8 @@ func (s *IdentityStore) AdminData(ctx context.Context, hash []byte) (out identit
  COALESCE((SELECT json_agg(r.name ORDER BY r.name) FROM roles r WHERE r.id IN
    (SELECT ur.role_id FROM user_roles ur WHERE ur.user_id=u.id
     UNION SELECT gr.role_id FROM user_groups ug JOIN group_roles gr ON gr.group_id=ug.group_id WHERE ug.user_id=u.id)),'[]'::json)::text,
- EXISTS(SELECT 1 FROM totp_credentials t WHERE t.user_id=u.id)
+ EXISTS(SELECT 1 FROM totp_credentials t WHERE t.user_id=u.id),
+ NOT EXISTS(SELECT 1 FROM password_credentials p WHERE p.user_id=u.id)
  FROM users u WHERE u.deleted_at IS NULL ORDER BY lower(u.username) LIMIT 200`)
 		if e != nil {
 			return e
@@ -38,7 +39,7 @@ func (s *IdentityStore) AdminData(ctx context.Context, hash []byte) (out identit
 		for rows.Next() {
 			var u identity.User
 			var ids, names, groups, effectiveRoles string
-			args := append(userDest(&u), &ids, &names, &groups, &effectiveRoles, &u.MFAEnabled)
+			args := append(userDest(&u), &ids, &names, &groups, &effectiveRoles, &u.MFAEnabled, &u.NeedsPassword)
 			if e = rows.Scan(args...); e != nil {
 				rows.Close()
 				return e

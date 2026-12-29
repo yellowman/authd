@@ -123,6 +123,9 @@ type Store interface {
 	ChangePassword(context.Context, []byte, string, string, Audit) error
 	AdminData(context.Context, []byte) (AdminData, error)
 	CreateUser(context.Context, []byte, NewUser, Audit) error
+	InviteUser(context.Context, []byte, NewUser, []byte, time.Time, Audit) (string, error)
+	RenewInvitation(context.Context, []byte, string, []byte, time.Time, Audit) (Profile, error)
+	CompleteInvitation(context.Context, []byte, string, Audit) error
 	EditUser(context.Context, []byte, UserEdit, Audit) error
 	DeleteUser(context.Context, []byte, string, Audit) error
 	ResetPassword(context.Context, []byte, string, string, bool, Audit) error

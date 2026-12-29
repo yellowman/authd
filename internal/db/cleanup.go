@@ -10,8 +10,8 @@ import (
 // Counts include only committed primary-row deletes (not FK cascades). More
 // means the bounded maintenance budget was exhausted or a live writer won.
 type CleanupStats struct {
-	AuthorizationRequests, AuthorizationCodes, Sessions, PendingTOTP, BootstrapTokens, RefreshTokens, RefreshFamilies, AuditEvents int64
-	More                                                                                                                           bool
+	AuthorizationRequests, AuthorizationCodes, Sessions, PendingTOTP, BootstrapTokens, RefreshTokens, RefreshFamilies, AuditEvents, UserInvitations int64
+	More                                                                                                                                            bool
 }
 
 const cleanupLockID int64 = 0x6175746802
@@ -35,6 +35,7 @@ func CleanupExpired(ctx context.Context, pool *sql.DB, now time.Time, auditReten
 		{`DELETE FROM authorization_codes WHERE code_hash IN (SELECT code_hash FROM authorization_codes c WHERE (consumed_at IS NULL AND expires_at<$1) OR (consumed_at<$2 AND NOT EXISTS(SELECT 1 FROM refresh_token_families f WHERE f.id=c.refresh_family_id AND f.absolute_expires_at>$1)) ORDER BY expires_at LIMIT 256)`, []any{now, now.Add(-24 * time.Hour)}, &out.AuthorizationCodes},
 		{`DELETE FROM pending_totp_enrollments WHERE user_id IN (SELECT user_id FROM pending_totp_enrollments WHERE expires_at<$1 ORDER BY expires_at LIMIT 256)`, []any{now}, &out.PendingTOTP},
 		{`DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE idle_expires_at<$1 OR absolute_expires_at<$1 ORDER BY idle_expires_at LIMIT 256)`, []any{now}, &out.Sessions},
+		{`DELETE FROM user_invitations WHERE user_id IN (SELECT user_id FROM user_invitations WHERE expires_at<$1 ORDER BY expires_at LIMIT 256)`, []any{now}, &out.UserInvitations},
 		{`DELETE FROM bootstrap_tokens WHERE token_hash IN (SELECT token_hash FROM bootstrap_tokens WHERE (expires_at<$1 OR consumed_at IS NOT NULL) AND created_at<$2 ORDER BY created_at LIMIT 256)`, []any{now, now.Add(-24 * time.Hour)}, &out.BootstrapTokens},
 		// Delete children explicitly in batches: one expired family can own months
 		// of rotation tombstones; an unbounded parent cascade is not a small batch.

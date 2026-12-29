@@ -119,6 +119,9 @@ func (s *IdentityStore) IssueBootstrap(ctx context.Context, hash []byte, expires
 	})
 }
 func (s *IdentityStore) Bootstrap(ctx context.Context, hash []byte, user identity.NewUser, a identity.Audit) error {
+	if user.PasswordHash == "" {
+		return identity.Invalid("a password is required")
+	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		if err := bootstrapOpen(ctx, tx); err != nil {
 			return err
@@ -156,8 +159,10 @@ func insertUser(ctx context.Context, tx *sql.Tx, u identity.NewUser) (string, er
 	if err != nil {
 		return "", err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO password_credentials(user_id,password_hash) VALUES($1::uuid,$2)`, id, u.PasswordHash); err != nil {
-		return "", err
+	if u.PasswordHash != "" {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO password_credentials(user_id,password_hash) VALUES($1::uuid,$2)`, id, u.PasswordHash); err != nil {
+			return "", err
+		}
 	}
 	return id, replaceUserRoles(ctx, tx, id, u.RoleIDs)
 }
@@ -403,6 +408,9 @@ func revokeUser(ctx context.Context, tx *sql.Tx, id, reason string) error {
 	return e
 }
 func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, force bool) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_invitations WHERE user_id=$1::uuid`, id); err != nil {
+		return err
+	}
 	if _, e := tx.ExecContext(ctx, `INSERT INTO password_credentials(user_id,password_hash) VALUES($1::uuid,$2)
  ON CONFLICT(user_id) DO UPDATE SET password_hash=EXCLUDED.password_hash,changed_at=now()`, id, hash); e != nil {
 		return e
@@ -448,7 +456,8 @@ func lastAdmin(ctx context.Context, tx *sql.Tx) error {
 	var present bool
 	e := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id=u.id
  JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id
- WHERE u.enabled AND u.deleted_at IS NULL AND p.name='system.admin')`).Scan(&present)
+ WHERE u.enabled AND u.deleted_at IS NULL AND p.name='system.admin'
+ AND EXISTS(SELECT 1 FROM password_credentials c WHERE c.user_id=u.id))`).Scan(&present)
 	if e != nil {
 		return e
 	}
@@ -458,6 +467,9 @@ func lastAdmin(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 func (s *IdentityStore) CreateUser(ctx context.Context, hash []byte, u identity.NewUser, a identity.Audit) error {
+	if u.PasswordHash == "" {
+		return identity.Invalid("a password is required")
+	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		actor, e := requireSession(ctx, tx, hash, true, true, false)
 		if e != nil {
@@ -493,6 +505,11 @@ func (s *IdentityStore) EditUser(ctx context.Context, hash []byte, u identity.Us
 		if e = lastAdmin(ctx, tx); e != nil {
 			return e
 		}
+		if !u.Enabled || before.Email != u.Email {
+			if _, e = tx.ExecContext(ctx, `DELETE FROM user_invitations WHERE user_id=$1::uuid`, u.ID); e != nil {
+				return e
+			}
+		}
 		if !u.Enabled || u.ForcePasswordChange {
 			if e = revokeUser(ctx, tx, u.ID, "user_disabled_or_password_change_required"); e != nil {
 				return e
@@ -521,6 +538,7 @@ func (s *IdentityStore) DeleteUser(ctx context.Context, hash []byte, id string, 
 			`DELETE FROM pending_totp_enrollments WHERE user_id=$1::uuid`,
 			`DELETE FROM recovery_codes WHERE user_id=$1::uuid`,
 			`DELETE FROM totp_credentials WHERE user_id=$1::uuid`,
+			`DELETE FROM user_invitations WHERE user_id=$1::uuid`,
 			`DELETE FROM password_credentials WHERE user_id=$1::uuid`,
 			`DELETE FROM user_roles WHERE user_id=$1::uuid`,
 		} {

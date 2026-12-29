@@ -11,7 +11,7 @@ the details in one place. Nothing here changes the protocol or grants access.
 | Sign-in username | The name the person types at authd. Comparison is case-insensitive. Renaming it does not change their OIDC subject. |
 | Display name | A human-readable name exposed through `profile`; not a sign-in name or identifier. |
 | Email | Optional to authd, but required by some apps. `email` scope controls release. |
-| Initial / new password | Used only at authd. At least 12 characters, with no mandatory composition rules. Distribute an initial password through a trusted channel. |
+| Initial / new password | Used only at authd. At least 12 characters, with no mandatory composition rules. Leave the initial password blank when password setup email is enabled and an address is provided. Otherwise share the initial password through a trusted channel. |
 | Direct roles | Roles assigned on this user form. Group-derived roles are shown as effective roles but are managed in Groups. Creating a role alone assigns nobody. |
 | Account enabled | Disabling blocks authentication and revokes authd sessions and refresh grants. An app's independent cookie may survive until that app revokes it. |
 | Email verified | An explicit administrator assertion, not a checkbox to make login work. Changing the email clears it; authd sends no verification mail. |

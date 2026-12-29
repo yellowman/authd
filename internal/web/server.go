@@ -31,12 +31,13 @@ import (
 var assets embed.FS
 
 type Server struct {
-	cfg         config.Config
-	auth        *identity.Service
-	healthCheck func(context.Context) error
-	templates   *template.Template
-	oidc        *oidc.HTTP
-	docs        *docsite.Library
+	cfg            config.Config
+	auth           *identity.Service
+	healthCheck    func(context.Context) error
+	templates      *template.Template
+	oidc           *oidc.HTTP
+	docs           *docsite.Library
+	sendInvitation func(context.Context, identity.Invitation) error
 }
 
 // Form failures remain forbidden, but the HTML response should tell the user
@@ -55,7 +56,7 @@ type pageData struct {
 	DocumentQuery                                                                                                                string
 	DocumentCount                                                                                                                int
 	Title, Issuer, Section, View, CSRF, Error, ErrorReference, Notice, ReturnTo, Secret, URI, ClientName, LoginHint, OIDCRequest string
-	Development                                                                                                                  bool
+	Development, InvitationEmail                                                                                                 bool
 	Session                                                                                                                      identity.Session
 	Admin                                                                                                                        identity.AdminData
 	PermissionTree                                                                                                               []*permissionNode
@@ -109,7 +110,9 @@ func New(cfg config.Config, auth *identity.Service, health func(context.Context)
 	if _, ok := docs.Document(docsite.StartDocument); !ok {
 		return nil, errors.New("missing getting-started documentation")
 	}
-	return &Server{docs: docs, cfg: cfg, auth: auth, healthCheck: health, templates: tmpl, oidc: provider}, nil
+	s := &Server{docs: docs, cfg: cfg, auth: auth, healthCheck: health, templates: tmpl, oidc: provider}
+	s.sendInvitation = s.sendSetup
+	return s, nil
 }
 func (s *Server) Handler() (http.Handler, error) {
 	mux := http.NewServeMux()
@@ -120,6 +123,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(static))))
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /activate", s.activate)
+	mux.HandleFunc("POST /activate", s.activatePost)
 	mux.HandleFunc("GET /setup", s.setup)
 	mux.HandleFunc("POST /setup", s.setupPost)
 	mux.HandleFunc("GET /login", s.login)
@@ -142,6 +147,7 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("GET /admin/docs/raw", s.documentSource)
 	mux.HandleFunc("POST /admin/users/create", s.createUser)
 	mux.HandleFunc("POST /admin/users/save", s.editUser)
+	mux.HandleFunc("POST /admin/users/invitation", s.resendInvitation)
 	mux.HandleFunc("POST /admin/users/password", s.resetPassword)
 	mux.HandleFunc("POST /admin/users/mfa-reset", s.resetUserMFA)
 	mux.HandleFunc("POST /admin/users/delete", s.deleteUser)
@@ -178,7 +184,7 @@ func (s *Server) data(title string) pageData {
 	if ttl < 30*time.Second || ttl > time.Hour {
 		ttl = 5 * time.Minute
 	}
-	return pageData{Title: title, Issuer: s.cfg.Issuer, Development: s.cfg.Development, DefaultAccessTokenTTL: int64(ttl.Seconds())}
+	return pageData{Title: title, Issuer: s.cfg.Issuer, Development: s.cfg.Development, InvitationEmail: s.cfg.InvitationFrom != "", DefaultAccessTokenTTL: int64(ttl.Seconds())}
 }
 func (s *Server) render(w http.ResponseWriter, status int, name string, data pageData) {
 	var b bytes.Buffer
@@ -212,6 +218,9 @@ func (s *Server) failure(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, identity.ErrForbidden):
 		status = 403
 		message = "Permission denied. Sensitive administration and MFA changes also require a sign-in within the last 10 minutes."
+	case errors.Is(err, identity.ErrInvitation):
+		status = 400
+		message = "This password setup link is invalid, has expired, or has already been used. Ask your administrator for a new link."
 	case errors.Is(err, identity.ErrBootstrapClosed):
 		status = 404
 		message = "Initial setup is closed."
